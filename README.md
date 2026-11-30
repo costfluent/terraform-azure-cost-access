@@ -36,7 +36,7 @@ provider "azuread" {}
 
 module "costfluent" {
   source  = "costfluent/cost-access/azure"
-  version = "~> 0.5"
+  version = "~> 0.6"
 
   subscription_id = "00000000-0000-0000-0000-000000000000"
 
@@ -85,7 +85,7 @@ provider "azuread" {}
 
 module "costfluent" {
   source  = "costfluent/cost-access/azure"
-  version = "~> 0.5"
+  version = "~> 0.6"
 
   subscription_id             = "00000000-0000-0000-0000-000000000000"
   additional_subscription_ids = ["11111111-1111-1111-1111-111111111111"]

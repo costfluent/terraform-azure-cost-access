@@ -2,7 +2,7 @@ mock_provider "azuread" {
   mock_data "azuread_client_config" {
     defaults = {
       object_id = "00000000-0000-0000-0000-0000000000a1"
-      tenant_id = "00000000-0000-0000-0000-0000000000t1"
+      tenant_id = "00000000-0000-0000-0000-0000000000d1"
     }
   }
 
@@ -14,8 +14,8 @@ mock_provider "azuread" {
 
   mock_resource "azuread_service_principal" {
     defaults = {
-      id        = "/servicePrincipals/00000000-0000-0000-0000-0000000000s1"
-      object_id = "00000000-0000-0000-0000-0000000000s1"
+      id        = "/servicePrincipals/00000000-0000-0000-0000-0000000000e1"
+      object_id = "00000000-0000-0000-0000-0000000000e1"
     }
   }
 }
@@ -24,7 +24,7 @@ mock_provider "azurerm" {
   mock_data "azurerm_subscription" {
     defaults = {
       id        = "/subscriptions/00000000-0000-0000-0000-000000000001"
-      tenant_id = "00000000-0000-0000-0000-0000000000t1"
+      tenant_id = "00000000-0000-0000-0000-0000000000d1"
     }
   }
 }
@@ -90,7 +90,7 @@ run "a_subscription_in_another_tenant_fails_the_check" {
     target = data.azurerm_subscription.target
     values = {
       id        = "/subscriptions/00000000-0000-0000-0000-000000000001"
-      tenant_id = "00000000-0000-0000-0000-0000000000t2"
+      tenant_id = "00000000-0000-0000-0000-0000000000d2"
     }
   }
 
@@ -104,7 +104,7 @@ run "the_tenant_check_ignores_the_case_of_the_subscription_tenant" {
     target = data.azurerm_subscription.target
     values = {
       id        = "/subscriptions/00000000-0000-0000-0000-000000000001"
-      tenant_id = "00000000-0000-0000-0000-0000000000T1"
+      tenant_id = "00000000-0000-0000-0000-0000000000D1"
     }
   }
 }
@@ -116,7 +116,7 @@ run "the_tenant_check_ignores_the_case_of_the_provider_tenant" {
     target = data.azuread_client_config.current
     values = {
       object_id = "00000000-0000-0000-0000-0000000000a1"
-      tenant_id = "00000000-0000-0000-0000-0000000000T1"
+      tenant_id = "00000000-0000-0000-0000-0000000000D1"
     }
   }
 }
