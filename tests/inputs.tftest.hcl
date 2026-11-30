@@ -2,7 +2,7 @@ mock_provider "azuread" {
   mock_data "azuread_client_config" {
     defaults = {
       object_id = "00000000-0000-0000-0000-0000000000a1"
-      tenant_id = "00000000-0000-0000-0000-0000000000t1"
+      tenant_id = "00000000-0000-0000-0000-0000000000d1"
     }
   }
 
@@ -14,8 +14,8 @@ mock_provider "azuread" {
 
   mock_resource "azuread_service_principal" {
     defaults = {
-      id        = "/servicePrincipals/00000000-0000-0000-0000-0000000000s1"
-      object_id = "00000000-0000-0000-0000-0000000000s1"
+      id        = "/servicePrincipals/00000000-0000-0000-0000-0000000000e1"
+      object_id = "00000000-0000-0000-0000-0000000000e1"
     }
   }
 }
@@ -24,7 +24,7 @@ mock_provider "azurerm" {
   mock_data "azurerm_subscription" {
     defaults = {
       id        = "/subscriptions/00000000-0000-0000-0000-000000000001"
-      tenant_id = "00000000-0000-0000-0000-0000000000t1"
+      tenant_id = "00000000-0000-0000-0000-0000000000d1"
     }
   }
 }
