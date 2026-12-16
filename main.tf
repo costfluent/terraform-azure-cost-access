@@ -36,6 +36,11 @@ locals {
   )
 
   purpose = "Read-only Azure Cost Management access for Costfluent, scoped to subscription ${var.subscription_id}."
+
+  # A federated connection signs in with Costfluent's own token, so no client secret is created.
+  # Terraform moves a secret and timer created before the authentication input to index 0 on its
+  # own, so that state plans no change; the contract check refuses a moved block.
+  federated = var.authentication == "federated"
 }
 
 # The application is registered in whichever tenant the azuread provider is pointed at, while the
@@ -117,17 +122,35 @@ resource "azuread_service_principal" "costfluent" {
 # due before the secret expires, so an apply inside that window replaces the secret while the old
 # one still works; a timer due at the expiry instant itself would always leave a gap.
 resource "time_rotating" "secret" {
+  count = local.federated ? 0 : 1
+
   rotation_days = var.secret_expiry_days - local.secret_rotation_days_before_expiry
 }
 
 resource "azuread_service_principal_password" "costfluent" {
+  count = local.federated ? 0 : 1
+
   service_principal_id = azuread_service_principal.costfluent.id
   display_name         = "costfluent-terraform"
-  end_date             = timeadd(time_rotating.secret.rfc3339, "${var.secret_expiry_days * 24}h")
+  end_date             = timeadd(time_rotating.secret[0].rfc3339, "${var.secret_expiry_days * 24}h")
 
   rotate_when_changed = {
-    rotation = time_rotating.secret.id
+    rotation = time_rotating.secret[0].id
   }
+}
+
+# Lets Costfluent sign in as the application with a token Google issues for the organization's own
+# identity, which Microsoft Entra exchanges for an access token. It holds nothing secret: the
+# issuer, subject and audience are public, and only Costfluent can obtain a token for the subject.
+resource "azuread_application_federated_identity_credential" "costfluent" {
+  count = local.federated ? 1 : 0
+
+  application_id = azuread_application.costfluent.id
+  display_name   = "costfluent"
+  description    = local.purpose
+  issuer         = var.federation_issuer
+  subject        = var.federation_subject
+  audiences      = [var.federation_audience]
 }
 
 resource "azurerm_role_assignment" "costfluent" {

@@ -4,12 +4,14 @@ Grants [Costfluent](https://costfluent.com) read-only access to the cost data of
 subscription, of more subscriptions in the same tenant, or of whole management groups, through one
 connection.
 
-The module registers a Microsoft Entra application, creates its service principal and client
-secret, and assigns **Cost Management Reader** and **Carbon Optimization Reader** on the
+The module registers a Microsoft Entra application, creates its service principal and either a
+client secret or, with `authentication = "federated"`, a federated credential that trusts
+Costfluent and leaves no secret anywhere, and assigns **Cost Management Reader** and **Carbon Optimization Reader** on the
 subscription and on every further subscription and management group you list. With `commitment_roles`, it also assigns **Reservations Reader** and **Savings plan Reader**
 for the tenant, so Costfluent lists your reservations and savings plans. It replaces the manual
-`az ad sp create-for-rbac` + `az role assignment create` sequence, and outputs the three fields
-Costfluent asks for: `tenant`, `appId` and `password`.
+`az ad sp create-for-rbac` + `az role assignment create` sequence, and outputs the fields
+Costfluent asks for: `tenant`, `appId` and `password`, or `tenant`, `appId` and
+`authentication = "federated"` for a federated credential.
 
 ## Requirements
 
@@ -69,6 +71,42 @@ Role assignments take a minute or two to propagate. A 403 immediately after appl
 propagation, not a misconfiguration: wait and run **Test Connection** again before changing
 anything.
 
+## Federated credential
+
+With `authentication = "federated"` the module adds a federated credential to the application
+instead of a client secret: Costfluent signs in with a token it obtains for your organization's own
+identity, Microsoft Entra trusts that token, and no secret is created, stored in state or rotated.
+The `costfluent_azure_federation` resource of the Costfluent provider gives the three values the
+credential trusts:
+
+```hcl
+resource "costfluent_azure_federation" "this" {}
+
+module "costfluent" {
+  source  = "costfluent/cost-access/azure"
+  version = "~> 0.6"
+
+  subscription_id = "00000000-0000-0000-0000-000000000000"
+
+  authentication      = "federated"
+  federation_issuer   = costfluent_azure_federation.this.issuer
+  federation_subject  = costfluent_azure_federation.this.subject
+  federation_audience = costfluent_azure_federation.this.audience
+}
+
+resource "costfluent_provider" "azure" {
+  key          = "azure"
+  display_name = "Azure"
+  credentials  = module.costfluent.credentials
+}
+```
+
+A credential added moments ago can take a minute or two before Costfluent's check passes. Switching
+an existing module from the secret to the federated credential deletes the secret on the same apply,
+so update the connection's credentials in that apply too, as the `costfluent_provider` above does:
+the module's credential outputs wait for the federated credential, and Costfluent checks the
+federated credential before it replaces the stored secret.
+
 ## Several subscriptions
 
 One connection can collect a whole estate. List further subscriptions in
@@ -123,6 +161,10 @@ own module call.
 | `application_display_name` | Display name of the Entra application registration. | `string` | `"Costfluent Integration"` |
 | `role_definition_names` | Built-in roles assigned on every subscription and management group. | `list(string)` | `["Cost Management Reader", "Carbon Optimization Reader"]` |
 | `commitment_roles` | Also assign Reservations Reader at `/providers/Microsoft.Capacity` and Savings plan Reader at `/providers/Microsoft.BillingBenefits`, for the tenant's reservations and savings plans. Needs User Access Administrator at the tenant root. | `bool` | `false` |
+| `authentication` | How Costfluent signs in: `"secret"`, a client secret this module rotates, or `"federated"`, a federated credential trusting the `federation_*` values. | `string` | `"secret"` |
+| `federation_issuer` | Issuer the federated credential trusts, from `costfluent_azure_federation`. Required when `authentication` is `"federated"`. | `string` | `null` |
+| `federation_subject` | Subject the federated credential names, from `costfluent_azure_federation`. Required when `authentication` is `"federated"`. | `string` | `null` |
+| `federation_audience` | Audience the federated credential names, from `costfluent_azure_federation`. Required when `authentication` is `"federated"`. | `string` | `null` |
 | `secret_expiry_days` | Client secret lifetime, 2–730. | `number` | `365` |
 | `secret_rotation_days_before_expiry` | Days before expiry from which an apply replaces the secret, at least 1 and less than `secret_expiry_days`. | `number` | `null`: 30, or half of `secret_expiry_days` when shorter |
 | `owners` | Object IDs owning the app and service principal. Defaults to the caller. | `list(string)` | `[]` |
@@ -132,7 +174,7 @@ own module call.
 
 | Name | Sensitive | Description |
 |------|-----------|-------------|
-| `credentials` | yes | Map of `tenant`, `appId`, `password`. |
+| `credentials` | yes | Map of `tenant`, `appId` and `password`, or of `tenant`, `appId` and `authentication` when federated. |
 | `credentials_json` | yes | The same map as JSON, ready to paste into Costfluent. |
 | `tenant_id` | no | Entra tenant the application lives in. |
 | `client_id` | no | Application (client) ID. |
@@ -141,8 +183,8 @@ own module call.
 | `subscription_display_name` | no | That subscription's name, to confirm you targeted the right one. |
 | `assigned_roles` | no | Roles assigned on every scope in `assignment_scopes`. |
 | `assignment_scopes` | no | Resource IDs of every subscription and management group the roles are assigned on. |
-| `secret_expires_at` | no | When the secret stops working. |
-| `secret_rotates_at` | no | From when an apply replaces the secret. |
+| `secret_expires_at` | no | When the secret stops working. Null when federated. |
+| `secret_rotates_at` | no | From when an apply replaces the secret. Null when federated. |
 
 The credential field names are Costfluent's contract. Do not rename them on the way in.
 
@@ -178,7 +220,7 @@ configuration (exports, budgets), so prefer it only when Reader demonstrably fai
 
 ## Secret rotation
 
-The client secret expires `secret_expiry_days` after it is created, at the instant the
+A federated credential has nothing to rotate. The client secret expires `secret_expiry_days` after it is created, at the instant the
 `secret_expires_at` output shows. From `secret_rotation_days_before_expiry` days before that, at the
 instant `secret_rotates_at` shows, the next apply replaces it: the old secret is deleted and the new
 one is valid for another `secret_expiry_days`. An apply before `secret_rotates_at` leaves the secret
@@ -191,8 +233,8 @@ terraform output -raw costfluent_credentials
 
 If no apply runs before `secret_expires_at`, Costfluent cannot collect from that instant until the
 next apply and the new value arrive. To rotate at any other time, replace the timer:
-`terraform apply -replace='module.costfluent.time_rotating.secret'`. Replacing the secret resource
-itself (`azuread_service_principal_password.costfluent`) issues a new value with the old expiry date.
+`terraform apply -replace='module.costfluent.time_rotating.secret[0]'`. Replacing the secret resource
+itself (`azuread_service_principal_password.costfluent[0]`) issues a new value with the old expiry date.
 
 Upgrading from a version without `secret_rotation_days_before_expiry` replaces the secret once, on
 the first apply, so update the password in Costfluent after that apply.
@@ -201,7 +243,7 @@ the first apply, so update the password in Costfluent after that apply.
 
 - Credential outputs are marked sensitive, so they stay out of CLI output and logs.
 - The client secret is stored in Terraform state in plaintext. Keep state in an encrypted remote
-  backend and never commit it.
+  backend and never commit it. A federated credential stores no secret, in state or anywhere else.
 - Removing the module with `terraform destroy` revokes Costfluent's access completely.
 
 ## License

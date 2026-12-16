@@ -37,27 +37,27 @@ run "the_default_secret_rotates_thirty_days_before_it_expires" {
   command = apply
 
   assert {
-    condition     = timeadd(time_rotating.secret.rfc3339, "${365 * 24}h") == azuread_service_principal_password.costfluent.end_date
+    condition     = timeadd(time_rotating.secret[0].rfc3339, "${365 * 24}h") == azuread_service_principal_password.costfluent[0].end_date
     error_message = "The secret must stay valid for secret_expiry_days from the timer's base time."
   }
 
   assert {
-    condition     = timeadd(time_rotating.secret.rotation_rfc3339, "${30 * 24}h") == azuread_service_principal_password.costfluent.end_date
+    condition     = timeadd(time_rotating.secret[0].rotation_rfc3339, "${30 * 24}h") == azuread_service_principal_password.costfluent[0].end_date
     error_message = "An apply must rotate the secret 30 days before it stops working, not at that instant."
   }
 
   assert {
-    condition     = output.secret_expires_at == azuread_service_principal_password.costfluent.end_date
+    condition     = output.secret_expires_at == azuread_service_principal_password.costfluent[0].end_date
     error_message = "secret_expires_at must stay the instant the secret stops working."
   }
 
   assert {
-    condition     = output.secret_rotates_at == time_rotating.secret.rotation_rfc3339
+    condition     = output.secret_rotates_at == time_rotating.secret[0].rotation_rfc3339
     error_message = "secret_rotates_at must be the instant from which an apply replaces the secret."
   }
 
   assert {
-    condition     = azuread_service_principal_password.costfluent.rotate_when_changed.rotation == time_rotating.secret.id
+    condition     = azuread_service_principal_password.costfluent[0].rotate_when_changed.rotation == time_rotating.secret[0].id
     error_message = "The secret must be keyed on the timer's id, so it is replaced when the timer comes due."
   }
 }
@@ -70,7 +70,7 @@ run "a_fired_timer_replaces_the_secret" {
   command = apply
 
   plan_options {
-    replace = [time_rotating.secret]
+    replace = [time_rotating.secret[0]]
   }
 
   override_resource {
@@ -83,7 +83,7 @@ run "a_fired_timer_replaces_the_secret" {
   }
 
   assert {
-    condition     = azuread_service_principal_password.costfluent.rotate_when_changed.rotation == "2027-09-29T00:00:00Z"
+    condition     = azuread_service_principal_password.costfluent[0].rotate_when_changed.rotation == "2027-09-29T00:00:00Z"
     error_message = "An apply after the timer fires must key the secret on the new timer, which replaces it."
   }
 }
@@ -97,12 +97,12 @@ run "a_short_lifetime_rotates_one_day_after_creation_at_the_longest_lead" {
   }
 
   assert {
-    condition     = timeadd(time_rotating.secret.rfc3339, "24h") == time_rotating.secret.rotation_rfc3339
+    condition     = timeadd(time_rotating.secret[0].rfc3339, "24h") == time_rotating.secret[0].rotation_rfc3339
     error_message = "The timer must rotate one day after creation."
   }
 
   assert {
-    condition     = timeadd(time_rotating.secret.rfc3339, "48h") == azuread_service_principal_password.costfluent.end_date
+    condition     = timeadd(time_rotating.secret[0].rfc3339, "48h") == azuread_service_principal_password.costfluent[0].end_date
     error_message = "The secret must stay valid for two days."
   }
 }
@@ -115,7 +115,7 @@ run "a_lifetime_under_sixty_days_rotates_at_half_its_length_by_default" {
   }
 
   assert {
-    condition     = timeadd(time_rotating.secret.rotation_rfc3339, "${15 * 24}h") == azuread_service_principal_password.costfluent.end_date
+    condition     = timeadd(time_rotating.secret[0].rotation_rfc3339, "${15 * 24}h") == azuread_service_principal_password.costfluent[0].end_date
     error_message = "With no lead given, a 30-day secret must rotate 15 days before it expires."
   }
 }
@@ -172,7 +172,7 @@ run "a_two_day_lifetime_rotates_one_day_early_by_default" {
   }
 
   assert {
-    condition     = timeadd(time_rotating.secret.rotation_rfc3339, "24h") == azuread_service_principal_password.costfluent.end_date
+    condition     = timeadd(time_rotating.secret[0].rotation_rfc3339, "24h") == azuread_service_principal_password.costfluent[0].end_date
     error_message = "With no lead given, a two-day secret must rotate one day before it expires."
   }
 }
