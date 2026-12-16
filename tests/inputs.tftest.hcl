@@ -41,7 +41,7 @@ run "a_secret_lifetime_of_730_days_is_accepted" {
   }
 
   assert {
-    condition     = time_rotating.secret.rotation_days == 700
+    condition     = time_rotating.secret[0].rotation_days == 700
     error_message = "A 730-day secret is within Entra's two-year cap and must be accepted, rotating 30 days before it expires."
   }
 }
@@ -54,7 +54,7 @@ run "a_secret_lifetime_of_two_days_is_accepted" {
   }
 
   assert {
-    condition     = time_rotating.secret.rotation_days == 1
+    condition     = time_rotating.secret[0].rotation_days == 1
     error_message = "A two-day secret is the shortest lifetime the module allows and must be accepted, rotating one day before it expires."
   }
 }

@@ -99,9 +99,59 @@ variable "commitment_roles" {
   default     = false
 }
 
+variable "authentication" {
+  description = <<-EOT
+    How Costfluent signs in as the application. "secret", the default, creates a client secret
+    this module rotates. "federated" adds a federated credential trusting the values of a
+    costfluent_azure_federation resource instead, so no secret exists anywhere and nothing expires;
+    set federation_issuer, federation_subject and federation_audience from that resource.
+  EOT
+  type        = string
+  default     = "secret"
+  nullable    = false
+
+  validation {
+    condition     = contains(["secret", "federated"], var.authentication)
+    error_message = "Must be \"secret\" or \"federated\"."
+  }
+}
+
+variable "federation_issuer" {
+  description = "The issuer the federated credential trusts: costfluent_azure_federation's issuer. Used only when authentication is \"federated\"."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.authentication != "federated" || try(length(trimspace(var.federation_issuer)) > 0, false)
+    error_message = "Set federation_issuer from costfluent_azure_federation's issuer when authentication is \"federated\"."
+  }
+}
+
+variable "federation_subject" {
+  description = "The subject identifier the federated credential names: costfluent_azure_federation's subject. Used only when authentication is \"federated\"."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.authentication != "federated" || try(length(trimspace(var.federation_subject)) > 0, false)
+    error_message = "Set federation_subject from costfluent_azure_federation's subject when authentication is \"federated\"."
+  }
+}
+
+variable "federation_audience" {
+  description = "The audience the federated credential names: costfluent_azure_federation's audience. Used only when authentication is \"federated\"."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.authentication != "federated" || try(length(trimspace(var.federation_audience)) > 0, false)
+    error_message = "Set federation_audience from costfluent_azure_federation's audience when authentication is \"federated\"."
+  }
+}
+
 variable "secret_expiry_days" {
   description = <<-EOT
-    Lifetime of the client secret, 2 to 730 days. The first apply from
+    Lifetime of the client secret, 2 to 730 days, when authentication is "secret". The first apply from
     secret_rotation_days_before_expiry days before it expires creates a new one, so re-run this
     module inside that window and hand the new secret to Costfluent.
   EOT
